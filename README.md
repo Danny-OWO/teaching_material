@@ -38,6 +38,14 @@
 ## 找教材與題目
 
 <div class="home-links">
+  <a href="snakify-answers/">
+    <strong>Snakify C++ 解答</strong>
+    <span>輸入教材密碼，依單元、題號或題名查閱 112 題 C++17 程式碼。</span>
+  </a>
+  <a href="tqc-answers/">
+    <strong>TQC Python 解答</strong>
+    <span>輸入教材密碼，依類別、題號或題名查閱 90 題 Python 程式碼。</span>
+  </a>
   <a href="CSES_problem_set/">
     <strong>CSES Problem Set</strong>
     <span>依章節整理題目與 C++ 學習紀錄，保留多版本演進，搭配核心方法與程式閱讀提醒。</span>
