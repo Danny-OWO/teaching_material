@@ -26,6 +26,7 @@ DISPLAY_NAMES = {
     "CSES_problem_set": "CSES Problem Set",
     "ITS Python": "ITS Python 考試教材",
     "leetcode": "LeetCode",
+    "snakify": "Snakify C++",
     "TQC python": "TQC Python",
     "ZeroJudge": "ZeroJudge 題解",
 }
@@ -457,12 +458,17 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
         key=str.lower,
     )
 
+    # Keep solution pages available to the program catalog, off the lesson index.
+    lessons_only = directory_name == "snakify"
     index_kind = "題庫" if has_problem_notes else ("教材與程式" if markdown_files else "程式")
+    if lessons_only:
+        index_kind = "教材"
     overview: list[str] = [
         f"# {display_name} {index_kind}索引\n\n",
         (
             "用關鍵字、難度與主題交叉篩選，並依建議學習順序逐步建立解題模式。\n\n"
             if has_problem_notes
+            else "依章節順序學習 C++，或用關鍵字找教材。\n\n" if lessons_only
             else "選擇教材、題目或章節，即可閱讀內容及原始程式碼。\n\n"
         ),
         '<label class="source-search">\n',
@@ -506,7 +512,9 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
                 ]
             )
         source_section_title = "題目與解答" if has_problem_notes else "練習與參考解答"
-        overview.extend(["</div>\n\n", f"## {source_section_title}\n\n"])
+        overview.append("</div>\n\n")
+        if not lessons_only:
+            overview.append(f"## {source_section_title}\n\n")
     elif has_problem_notes:
         overview.append("## 題目與解答\n\n")
 
@@ -599,7 +607,7 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
                 )
             overview.extend(["    </div>\n", "  </section>\n"])
         overview.append("</div>\n\n")
-    else:
+    elif not lessons_only:
         index_class = "source-index problem-index" if has_problem_notes else "source-index"
         overview.append(f'<div class="{index_class}" data-problem-index>\n')
         for entry in entries:
@@ -1036,6 +1044,8 @@ def write_generated_config() -> None:
             ),
         )
         index_label = "教材與程式索引" if markdown_files else ("程式索引" if source_files else "檔案索引")
+        if directory_name == "snakify":
+            index_label = "教材索引"
         nav.append(f"      - {json.dumps(index_label, ensure_ascii=False)}: {json.dumps(f'{directory_name}/index.md', ensure_ascii=False)}")
         for markdown_file in markdown_files:
             title = json.dumps(markdown_title(markdown_file), ensure_ascii=False)

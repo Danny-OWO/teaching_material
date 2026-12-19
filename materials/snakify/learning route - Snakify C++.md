@@ -23,7 +23,7 @@
 | 主題 | 本課程定位 |
 |---|---|
 | Raw array | 不教，基礎題統一使用 `vector` |
-| Pointer | 不列入基礎課程；第 8 章只介紹 reference |
+| Pointer | 第 8 章後可選讀 [指標（指針）與記憶體位址](pointers.md)，練習用位址修改資料 |
 | Bit operation | Snakify 基礎題用不到，進入 APCS 後有需要再補 |
 | `struct` | 銜接 APCS 或多欄位資料題時補充 |
 | File processing | 跳過 |
