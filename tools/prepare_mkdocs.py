@@ -430,10 +430,7 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
     destination_root = DESTINATION / directory_name
     markdown_files = sorted(
         source_root.glob("*.md"),
-        key=lambda path: (
-            not path.name.lower().startswith("learning route"),
-            natural_sort_key(path.name),
-        ),
+        key=lambda path: natural_sort_key(path.name),
     )
     source_files = sorted(
         (path for path in source_root.rglob("*") if path.suffix.lower() in SOURCE_SUFFIXES),
@@ -466,7 +463,7 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
     overview: list[str] = [
         f"# {display_name} {index_kind}索引\n\n",
         (
-            "用關鍵字、難度與主題交叉篩選，並依建議學習順序逐步建立解題模式。\n\n"
+            "用關鍵字、難度與主題交叉篩選題目。\n\n"
             if has_problem_notes
             else "依章節順序學習 C++，或用關鍵字找教材。\n\n" if lessons_only
             else "選擇教材、題目或章節，即可閱讀內容及原始程式碼。\n\n"
@@ -491,7 +488,7 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
         overview.extend(
             [
                 '  </select></label>\n',
-                '  <label>排序<select data-problem-sort><option value="route">學習順序</option><option value="difficulty">難度</option><option value="title">題名</option></select></label>\n',
+                '  <label>排序<select data-problem-sort><option value="route">預設排序</option><option value="difficulty">難度</option><option value="title">題名</option></select></label>\n',
                 '  <button type="button" data-problem-reset>清除條件</button>\n',
                 '</div>\n\n',
             ]
@@ -740,10 +737,7 @@ def write_markdown_index(directory_name: str) -> None:
     destination_root = DESTINATION / directory_name
     markdown_files = sorted(
         source_root.glob("*.md"),
-        key=lambda path: (
-            not path.name.lower().startswith("learning route"),
-            natural_sort_key(path.name),
-        ),
+        key=lambda path: natural_sort_key(path.name),
     )
 
     overview = [
@@ -1014,10 +1008,7 @@ def write_generated_config() -> None:
         section_title = display_name(directory_name)
         markdown_files = sorted(
             (MATERIALS / directory_name).glob("*.md"),
-            key=lambda path: (
-                not path.name.lower().startswith("learning route"),
-                natural_sort_key(path.name),
-            ),
+            key=lambda path: natural_sort_key(path.name),
         )
         source_files = [
             path for path in material_directory.rglob("*")

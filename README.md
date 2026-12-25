@@ -18,16 +18,16 @@
 
 ## 第一次來？從這裡開始
 
-先選你的目標，不用一口氣吞完整座教材山。想準備檢定可從 APCS 或 ITS Python 開始；想把語言基礎打穩，就沿著 C++ 路線往下走。
+可以從 Snakify 第 1 章開始學 C++，也可以直接查閱 APCS 或 ITS Python 教材。
 
 <div class="home-links home-links--primary">
   <a href="APCS/">
     <strong>🎯 準備 APCS</strong>
-    <span>從課程首頁查看學習順序、核心教材與各級練習題目。</span>
+    <span>查閱考試內容、演算法教材與各級練習題。</span>
   </a>
-  <a href="APCS/learning%20route%20-%20C++/">
+  <a href="snakify/">
     <strong>⚙️ 學習 C++</strong>
-    <span>從輸入輸出一路走到資料結構與基礎演算法。</span>
+    <span>Snakify C++ 基礎教材，包含輸入輸出、迴圈、字串與容器。</span>
   </a>
   <a href="ITS%20Python/">
     <strong>🐍 準備 ITS Python</strong>
