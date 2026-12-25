@@ -368,7 +368,7 @@ second:
             self.assertIn("#source-first-py", catalog)
             self.assertIn("#source-second-py", catalog)
 
-    def test_catalog_rejects_source_without_curated_metadata(self):
+    def test_catalog_indexes_source_without_curated_metadata(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
             materials = root / "materials"
@@ -380,20 +380,23 @@ second:
             with patch.object(prepare_mkdocs, "MATERIALS", materials), patch.object(
                 prepare_mkdocs, "DESTINATION", destination
             ):
-                with self.assertRaisesRegex(ValueError, "missing curated problem metadata"):
-                    prepare_mkdocs.write_program_catalog()
+                prepare_mkdocs.write_program_catalog()
+
+            catalog = (destination / "programs" / "index.md").read_text(encoding="utf-8")
+            self.assertIn('href="../Loose/chapter/#source-orphan-py"', catalog)
+            self.assertIn('data-program-title="orphan"', catalog)
+            self.assertIn('data-program-difficulty="unrated" data-program-tags=""', catalog)
+            self.assertIn("chapter orphan.py", catalog)
 
 
 class RepositoryCatalogCoverageTests(unittest.TestCase):
-    def test_all_repository_programs_have_curated_topic_metadata(self):
+    def test_repository_catalog_uses_only_curated_tags(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             destination = Path(temporary_directory) / "destination"
             with patch.object(prepare_mkdocs, "DESTINATION", destination):
                 prepare_mkdocs.write_program_catalog()
 
             catalog = (destination / "programs" / "index.md").read_text(encoding="utf-8")
-            # Preserve the original coverage baseline while allowing new curated
-            # problems. write_program_catalog rejects every uncurated source.
             self.assertGreaterEqual(catalog.count('class="source-card program-row"'), 90)
             for reading_signal in (
                 "input-output",
@@ -531,6 +534,11 @@ class MainSmokeTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
+            atcoder = materials / "AtCoder" / "abc123_a"
+            atcoder.mkdir(parents=True)
+            (atcoder / "solution.cpp").write_text("int main() {}\n", encoding="utf-8")
+            (materials / "ZeroJudge").mkdir()
+
             lesson_directory = materials / "Lessons"
             lesson_directory.mkdir(parents=True)
             (lesson_directory / "intro.md").write_text(
@@ -603,6 +611,12 @@ techniques: []
             )
             self.assertIn("# 程式標籤搜尋", program_index)
             self.assertIn("Fixture Challenge", program_index)
+            self.assertIn("abc123_a solution.cpp", program_index)
+            self.assertIn('../AtCoder/abc123_a/#source-solution-cpp', program_index)
+            self.assertIn("目前還沒有收錄題目", (destination / "ZeroJudge/index.md").read_text())
+            self.assertIn('href="abc123_a/"', (destination / "AtCoder/index.md").read_text())
+            self.assertIn("int main() {}", (destination / "AtCoder/abc123_a/index.md").read_text())
+            self.assertIn('"abc123_a": "AtCoder/abc123_a/index.md"', generated_config.read_text())
 
             problem_page = (destination / "Problems" / "sample" / "index.md").read_text(
                 encoding="utf-8"

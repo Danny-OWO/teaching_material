@@ -20,7 +20,9 @@ PUBLISHED_SUFFIXES = {
 }
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".gif", ".svg"}
 SOURCE_SUFFIXES = {".cpp", ".py"}
+JUDGE_DIRECTORIES = {"AtCoder", "ZeroJudge"}
 DISPLAY_NAMES = {
+    "AtCoder": "AtCoder 題解",
     "APCS": "APCS 課程",
     "codecat": "CodeCat",
     "CSES_problem_set": "CSES Problem Set",
@@ -415,12 +417,12 @@ def cses_chapter(directory: Path, source_root: Path) -> str:
     """Read a CSES problem's chapter from its physical parent directory."""
     relative = directory.relative_to(source_root)
     if len(relative.parts) < 2:
-        raise ValueError(f"{directory} must live inside a CSES chapter directory")
+        return "其他題目"
     chapter_directory = relative.parts[0]
     for directory_name, title in CSES_CHAPTERS:
         if chapter_directory == directory_name:
             return title
-    raise ValueError(f"{directory} uses unknown CSES chapter {chapter_directory!r}")
+    return "其他題目"
 
 
 def write_source_index(directory_name: str, display_name: str | None = None) -> None:
@@ -439,6 +441,13 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
     groups: dict[Path, list[Path]] = {}
     for source_file in source_files:
         groups.setdefault(source_file.parent, []).append(source_file)
+
+    if not groups and not markdown_files:
+        destination_root.mkdir(parents=True, exist_ok=True)
+        (destination_root / "index.md").write_text(
+            f"# {display_name}\n\n目前還沒有收錄題目。\n", encoding="utf-8"
+        )
+        return
 
     problem_notes = {
         directory: metadata
@@ -532,8 +541,9 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
             for key in ("topics", "patterns", "techniques", "pitfalls")
             for value in metadata.get(key, [])
         )
+        filenames = " ".join(path.name for path in groups[source_directory])
         search_text = html.escape(
-            f"{label} {' '.join(languages)} {problem_summary(metadata)} {searchable_metadata}".lower(),
+            f"{relative_directory} {filenames} {label} {' '.join(languages)} {problem_summary(metadata)} {searchable_metadata}".lower(),
             quote=True,
         )
         first_character = label[0].upper() if label and label[0].isalpha() else "#"
@@ -570,7 +580,7 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
     if has_problem_notes:
         entries.sort(key=lambda entry: (int(entry["route_order"]), entry["sort_title"]))
 
-    if directory_name == "ZeroJudge" and not has_problem_notes:
+    if directory_name in JUDGE_DIRECTORIES and not has_problem_notes:
         letters = sorted({entry["letter"] for entry in entries})
         overview.extend(
             [
@@ -617,7 +627,7 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
                     f' data-problem-route-order="{entry["route_order"]}"'
                     f' data-problem-title="{entry["sort_title"]}"'
                 )
-            if has_problem_notes:
+            if has_problem_notes and entry["details"]:
                 overview.extend(
                     [
                         f'  <article class="source-card problem-card" data-source-search="{entry["search"]}"{data_attributes}>\n',
@@ -825,13 +835,18 @@ def write_program_catalog() -> None:
             relative_parent = source_file.parent.relative_to(material_directory)
             directory_metadata, per_file_metadata = metadata_by_directory[source_file.parent]
             file_metadata = per_file_metadata.get(source_file.stem, {})
-            metadata = directory_metadata or file_metadata
-            if not metadata:
-                relative_source = source_file.relative_to(MATERIALS).as_posix()
-                raise ValueError(
-                    f"{relative_source} is missing curated problem metadata; "
-                    "add problem.md or an _problems.yml entry"
-                )
+            # Publish code immediately. Explicit notes still go through validation.
+            metadata = directory_metadata or file_metadata or {
+                "title": (
+                    relative_parent.as_posix()
+                    if relative_parent != Path(".") and source_file.stem.lower() in {"main", "solution"}
+                    else source_file.stem
+                ),
+                "difficulty": "unrated",
+                "topics": [],
+                "patterns": [],
+                "techniques": [],
+            }
             title = str(metadata["title"])
             language = LANGUAGE_NAMES[source_file.suffix.lower()]
             topics = [str(value) for value in metadata["topics"]]
@@ -848,6 +863,7 @@ def write_program_catalog() -> None:
                 grouped_entries[key] = {
                     "title": title,
                     "source": display_name(material_directory.name),
+                    "directory": relative_parent.as_posix(),
                     "languages": [],
                     "filenames": [],
                     "topics": [],
@@ -875,7 +891,7 @@ def write_program_catalog() -> None:
         ]
         entry["search"] = " ".join(
             [
-                entry["title"], entry["source"], *entry["filenames"], *entry["languages"],
+                entry["title"], entry["source"], entry["directory"], *entry["filenames"], *entry["languages"],
                 *searchable_tag_terms(semantic_tags),
             ]
         ).lower()
@@ -889,7 +905,8 @@ def write_program_catalog() -> None:
             tag.lower(),
         ),
     )
-    sources = sorted({entry["source"] for entry in entries}, key=str.lower)
+    sources = {entry["source"] for entry in entries}
+    sources.update(display_name(name) for name in JUDGE_DIRECTORIES if (MATERIALS / name).is_dir())
     featured_tags = popular_tags[:12]
     more_tags = [tag for tag in popular_tags if tag not in featured_tags]
 
@@ -905,7 +922,7 @@ def write_program_catalog() -> None:
         '<div class="problem-filters program-filters" data-program-filters>\n',
         '  <label>來源<select data-program-source><option value="all">全部來源</option>\n',
     ]
-    for source in sources:
+    for source in sorted(sources, key=str.lower):
         page.append(f'    <option value="{html.escape(source, quote=True)}">{html.escape(source)}</option>\n')
     page.extend(['  </select></label>\n', '  <label>難度<select data-program-difficulty><option value="all">全部難度</option>\n'])
     for difficulty, label in DIFFICULTY_LABELS.items():
@@ -1034,7 +1051,7 @@ def write_generated_config() -> None:
                 natural_sort_key(path.relative_to(material_directory).as_posix()),
             ),
         )
-        index_label = "教材與程式索引" if markdown_files else ("程式索引" if source_files else "檔案索引")
+        index_label = "教材與程式索引" if markdown_files else ("程式索引" if source_files or directory_name in JUDGE_DIRECTORIES else "檔案索引")
         if directory_name == "snakify":
             index_label = "教材索引"
         nav.append(f"      - {json.dumps(index_label, ensure_ascii=False)}: {json.dumps(f'{directory_name}/index.md', ensure_ascii=False)}")
@@ -1042,7 +1059,9 @@ def write_generated_config() -> None:
             title = json.dumps(markdown_title(markdown_file), ensure_ascii=False)
             target = json.dumps(f"{directory_name}/{markdown_file.name}", ensure_ascii=False)
             nav.append(f"      - {title}: {target}")
-        if directory_name == "ZeroJudge":
+        if any(path.parent == material_directory for path in source_files):
+            nav.append(f'      - "根目錄程式": "{directory_name}/_root/index.md"')
+        if directory_name in JUDGE_DIRECTORIES:
             for letter in sorted({directory.name[0].upper() for directory in source_directories}):
                 nav.append(f'      - "{letter} 系列":')
                 for directory in (item for item in source_directories if item.name[0].upper() == letter):
@@ -1052,7 +1071,7 @@ def write_generated_config() -> None:
                         f"{json.dumps(f'{directory_name}/{relative}/index.md', ensure_ascii=False)}"
                     )
         elif directory_name == "CSES_problem_set":
-            for _, chapter_title in CSES_CHAPTERS:
+            for chapter_title in [title for _, title in CSES_CHAPTERS] + ["其他題目"]:
                 chapter_directories = [
                     directory
                     for directory in source_directories
@@ -1064,7 +1083,7 @@ def write_generated_config() -> None:
                 for directory in chapter_directories:
                     relative = directory.relative_to(material_directory).as_posix()
                     note = problem_metadata(directory)
-                    item_title = str(note[0]["title"])
+                    item_title = str(note[0]["title"]) if note else directory.name
                     nav.append(
                         f"          - {json.dumps(item_title, ensure_ascii=False)}: "
                         f"{json.dumps(f'{directory_name}/{relative}/index.md', ensure_ascii=False)}"
@@ -1101,7 +1120,7 @@ def main() -> None:
             path.is_file() and path.suffix.lower() in SOURCE_SUFFIXES
             for path in material_directory.rglob("*")
         )
-        if has_source_files:
+        if has_source_files or directory_name in JUDGE_DIRECTORIES:
             write_source_index(directory_name, display_name(directory_name))
         elif any(material_directory.glob("*.md")):
             write_markdown_index(directory_name)
