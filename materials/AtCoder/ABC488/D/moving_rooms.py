@@ -1,24 +1,25 @@
 n = int(input())
-lst = [int(i) for i in input().split()]
-key = 0
-r = range(1,n+1,1)
-lr = n
-sr = set(r)
-ans = []
-while (key <= n):
-    new_r = []
-    for i in range(len(r)):
-        new_r.append(lst[r[i]-1])
-    new_r_length = len(new_r)
-    new_r = set(new_r)
-    sr = new_r
-    new_r = list(new_r)
-    lnr = len(new_r)
-    ans.append(lr-lnr)
-    lr = lnr
-    print(new_r)
-    key+=1
-    r = new_r
+lst = [int(i)-1 for i in input().split()]
+
+key = 1
+
+while key < n:
+    new_lst = []
+
+    for i in range(n):
+        new_lst.append(lst[lst[i]])
+
+    lst = new_lst
+    key *= 2
+
+cnt = [0] * n
+
+for i in lst:
+    cnt[i] += 1
+
+ans = 0
+
+for i in cnt:
+    ans += i * (i-1) // 2
+
 print(ans)
-
-
