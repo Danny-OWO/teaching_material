@@ -330,9 +330,10 @@ def searchable_tag_terms(values: list[str]) -> list[str]:
     )
 
 
-def source_anchor(path: Path) -> str:
+def source_anchor(path: Path, *, contest: bool = False) -> str:
     """Return a stable HTML anchor for a source file."""
-    return "source-" + re.sub(r"[^a-z0-9]+", "-", path.name.lower()).strip("-")
+    name = f"{path.parent.name}-{path.name}" if contest else path.name
+    return "source-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
 def inferred_code_notes(path: Path) -> tuple[list[str], list[str]]:
@@ -436,11 +437,11 @@ def atcoder_contests(root: Path, directories: list[Path]) -> dict[Path, list[Pat
     return contests
 
 
-def write_atcoder_contests(
-    root: Path, destination: Path, groups: dict[Path, list[Path]], contests: dict[Path, list[Path]]
+def atcoder_overview(
+    root: Path, groups: dict[Path, list[Path]], contests: dict[Path, list[Path]]
 ) -> list[str]:
     overview = [
-        "# AtCoder 題解\n\n選擇比賽，再依題號查看解答。\n\n",
+        "# AtCoder 題解\n\n選擇比賽，即可在同一頁查看各題的解答程式。\n\n",
         '<label class="source-search"><span>搜尋比賽或程式檔</span>'
         '<input type="search" placeholder="ABC488、AB.py" autocomplete="off"></label>\n\n',
         '<div class="source-index">\n',
@@ -453,14 +454,10 @@ def write_atcoder_contests(
         )
 
     for contest, problems in contests.items():
-        page = [f"# {contest.name}\n\n[← 回到比賽索引](../index.md)\n\n", '<div class="source-index">\n']
         search = [contest.name]
         for problem in problems:
             filenames = " · ".join(file.name for file in groups[problem])
             search.append(f"{contest.name} {problem.name} {filenames}")
-            page.append(card(problem.name, problem.name, filenames, search[-1]))
-        page.append("</div>\n")
-        (destination / contest.name / "index.md").write_text("".join(page), encoding="utf-8")
         overview.append(card(contest.name, contest.name, " · ".join(p.name for p in problems), " ".join(search)))
 
     for directory, files in groups.items():
@@ -710,13 +707,14 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
     contests = {}
     if directory_name == "AtCoder":
         contests = atcoder_contests(source_root, list(groups))
-        overview = write_atcoder_contests(source_root, destination_root, groups, contests)
+        overview = atcoder_overview(source_root, groups, contests)
     else:
         overview = source_overview(source_root, display_name, markdown_files, groups, problem_notes)
     overview.append('<p class="source-empty" hidden>找不到符合的題目。</p>\n')
     destination_root.mkdir(parents=True, exist_ok=True)
     (destination_root / "index.md").write_text("".join(overview), encoding="utf-8")
 
+    sections: dict[Path, list[str]] = {}
     for source_directory, files in groups.items():
         relative_directory = source_directory.relative_to(source_root)
         is_root = relative_directory == Path(".")
@@ -728,12 +726,20 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
         title = str(metadata.get("title", "根目錄" if is_root else source_page_title(files[0], source_root)))
         back_link = "../index.md" if is_root else "../" * len(relative_directory.parts) + "index.md"
         page = [f"# {title}\n\n", f"[← 回到程式索引]({back_link})\n\n"]
-        if source_directory.parent in contests:
-            page[1] = f"[← 回到 {source_directory.parent.name}](../index.md)\n\n"
+        in_contest = source_directory.parent in contests
+        prefix = ""
+        if in_contest:
+            prefix = f"{source_directory.name}/"
+            label = source_directory.name
+            if metadata and title != label:
+                label += f" — {title}"
+            page = [f"## {label}\n\n"]
+            sections[source_directory] = page
         if metadata:
-            page.append('<a id="problem"></a>\n\n')
+            if not in_contest:
+                page.append('<a id="problem"></a>\n\n')
             if lesson_body.strip():
-                page.append("## 題目與解析\n\n")
+                page.append("### 題目與解析\n\n" if in_contest else "## 題目與解析\n\n")
             difficulty = metadata["difficulty"]
             complexity = metadata.get("complexity", {})
             complexity_items = "".join(
@@ -765,12 +771,12 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
             key=lambda path: path.relative_to(source_directory).as_posix().lower(),
         )
         if image_files:
-            if not metadata:
+            if not metadata and not in_contest:
                 page.extend(['<a id="problem"></a>\n\n', "## 題目\n\n"])
             page.extend(["### 題目圖片與解題筆記\n\n", '<div class="solution-images">\n'])
             for image_file in image_files:
                 relative_image = image_file.relative_to(source_directory).as_posix()
-                image_url = quote(relative_image)
+                image_url = quote(prefix + relative_image)
                 image_label = image_file.stem.replace("_", " ").replace("-", " ")
                 escaped_label = html.escape(image_label)
                 page.extend(
@@ -782,10 +788,11 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
                     ]
                 )
             page.extend(["</div>\n\n"])
-        page.extend(['<a id="solution"></a>\n\n', "## 解答程式\n\n"])
+        if not in_contest:
+            page.extend(['<a id="solution"></a>\n\n', "## 解答程式\n\n"])
         for source_file in files:
             copied_file = destination_root / source_file.relative_to(source_root)
-            source_link = f"../{source_file.name}" if is_root else source_file.name
+            source_link = f"../{source_file.name}" if is_root else quote(prefix + source_file.name)
             language = "cpp" if source_file.suffix.lower() == ".cpp" else "python"
             source_text = copied_file.read_text(encoding="utf-8", errors="replace").rstrip()
             source_metadata = file_metadata.get(source_file.stem, metadata)
@@ -795,14 +802,21 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
                 heading += f" — {html.escape(source_title)}"
             page.extend(
                 [
-                    f'<a id="{source_anchor(source_file)}"></a>\n\n',
+                    f'<a id="{source_anchor(source_file, contest=in_contest)}"></a>\n\n',
                     f"{heading}\n\n",
                     source_explanation(source_file, source_title, source_metadata, lesson_body),
                     f"[開啟原始檔]({source_link}){{ .source-download }}\n\n",
                     f"````{language}\n{source_text}\n````\n\n",
                 ]
             )
-        (page_directory / "index.md").write_text("".join(page), encoding="utf-8")
+        if not in_contest:
+            (page_directory / "index.md").write_text("".join(page), encoding="utf-8")
+
+    for contest, problems in contests.items():
+        page = [f"# {contest.name}\n\n[← 回到比賽索引](../index.md)\n\n"]
+        for problem in problems:
+            page.extend(sections[problem])
+        (destination_root / contest.name / "index.md").write_text("".join(page), encoding="utf-8")
 
 
 def write_markdown_index(directory_name: str) -> None:
@@ -884,6 +898,7 @@ def write_program_catalog() -> None:
             key=lambda path: path.relative_to(material_directory).as_posix().lower(),
         )
         source_directories = {path.parent for path in source_files}
+        contests = atcoder_contests(material_directory, list(source_directories)) if material_directory.name == "AtCoder" else {}
         manifest_directories = {
             path.parent for path in material_directory.rglob("_problems.yml")
         }
@@ -917,7 +932,9 @@ def write_program_catalog() -> None:
             patterns = [str(value) for value in metadata["patterns"]]
             techniques = [str(value) for value in metadata["techniques"]]
             page_directory = "_root" if relative_parent == Path(".") else relative_parent.as_posix()
-            href = f'../{quote(material_directory.name)}/{quote(page_directory)}/#{source_anchor(source_file)}'
+            in_contest = source_file.parent.parent in contests
+            target = relative_parent.parent.as_posix() if in_contest else page_directory
+            href = f'../{quote(material_directory.name)}/{quote(target)}/#{source_anchor(source_file, contest=in_contest)}'
             # Curated problem metadata identifies all implementations as one
             # problem. For loose exercise folders, the filename stem is the
             # safest cross-language identity.
@@ -1129,12 +1146,8 @@ def write_generated_config() -> None:
             nav.append(f'      - "根目錄程式": "{directory_name}/_root/index.md"')
         if directory_name == "AtCoder":
             contests = atcoder_contests(material_directory, source_directories)
-            for contest, problems in contests.items():
-                nav.append(f"      - {json.dumps(contest.name)}:")
-                nav.append(f'          - "題目索引": {json.dumps(f"AtCoder/{contest.name}/index.md")}')
-                for problem in problems:
-                    target = problem.relative_to(MATERIALS) / "index.md"
-                    nav.append(f"          - {json.dumps(problem.name)}: {json.dumps(target.as_posix())}")
+            for contest in contests:
+                nav.append(f'      - {json.dumps(contest.name)}: {json.dumps(f"AtCoder/{contest.name}/index.md")}')
             for directory in source_directories:
                 if directory.parent not in contests:
                     relative = directory.relative_to(material_directory).as_posix()
