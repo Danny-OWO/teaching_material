@@ -54,6 +54,10 @@
     <strong>程式標籤搜尋</strong>
     <span>跨平台搜尋所有程式，搭配語言、來源與演算法標籤交叉篩選。</span>
   </a>
+  <a href="Butterfly%20flying%20practice/">
+    <strong>BFP（Butterfly Flying Practice）</strong>
+    <span>依主題瀏覽 C++ 練習程式，或輸入 BFP 題號搜尋原始碼。</span>
+  </a>
   <a href="leetcode/">
     <strong>LeetCode 題解</strong>
     <span>用標籤、解題模式與互動圖解整理我實際寫過的題目。</span>

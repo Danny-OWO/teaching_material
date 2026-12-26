@@ -24,6 +24,7 @@ JUDGE_DIRECTORIES = {"AtCoder", "ZeroJudge"}
 DISPLAY_NAMES = {
     "AtCoder": "AtCoder 題解",
     "APCS": "APCS 課程",
+    "Butterfly flying practice": "BFP（Butterfly Flying Practice）",
     "codecat": "CodeCat",
     "CSES_problem_set": "CSES Problem Set",
     "ITS Python": "ITS Python 考試教材",
