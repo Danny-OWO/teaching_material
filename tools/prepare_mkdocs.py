@@ -1095,6 +1095,7 @@ def write_generated_config() -> None:
         "",
         "nav:",
         '  - "首頁": "index.md"',
+        '  - "C++ 學習路線 Roadmap": "roadmap.md"',
         '  - "Butterfly Judger ↗": "https://danny-owo.github.io/butterfly_judger/"',
         '  - "Snakify C++ 解答": "snakify-answers/index.md"',
         '  - "TQC Python 解答": "tqc-answers/index.md"',

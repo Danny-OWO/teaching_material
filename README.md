@@ -18,7 +18,7 @@
 
 ## 第一次來？從這裡開始
 
-可以從 Snakify 第 1 章開始學 C++，也可以直接查閱 APCS 或 ITS Python 教材。
+**[C++ 學習路線 Roadmap](https://danny-owo.github.io/teaching_material/roadmap/)**　從第一支程式到 APCS 與競程。依照目前程度選擇起點，查看每章主題、教材與驗收練習。
 
 <div class="home-links home-links--primary">
   <a href="APCS/">
