@@ -493,6 +493,18 @@ Directory notes.
         self.assertIn('<a id="source-101-py"></a>', page)
         self.assertIn("[開啟原始檔](101.py){ .source-download }", page)
 
+    def test_only_annotated_files_get_reading_guides(self):
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            page = self.make_page(
+                Path(temporary_directory),
+                {"101.py": "print(1)\n", "102.cpp": "#include <iostream>\nint main() {}\n"},
+                manifest="101: {title: First, topics: [array], difficulty: easy, patterns: [direct-formula], techniques: []}\n",
+            )
+        first, second = page.split('<a id="source-102-cpp"></a>')
+        self.assertIn('class="code-explanation"', first)
+        self.assertNotIn('class="code-explanation"', second)
+        self.assertIn("[開啟原始檔](102.cpp)", second)
+
     def test_directory_without_manifest_places_code_in_solution_section(self):
         with tempfile.TemporaryDirectory() as temporary_directory:
             page = self.make_page(
@@ -506,11 +518,7 @@ Directory notes.
                 "## 解答程式\n\n"
                 '<a id="source-101-py"></a>\n\n'
                 "### `101.py`\n\n"
-                + prepare_mkdocs.source_explanation(
-                    Path(temporary_directory) / "materials" / "TQC" / "chapter" / "101.py",
-                    "chapter",
-                )
-                + "[開啟原始檔](101.py){ .source-download }\n\n"
+                "[開啟原始檔](101.py){ .source-download }\n\n"
                 "````python\nprint(1)\n````\n\n",
             )
 
@@ -537,6 +545,10 @@ class MainSmokeTests(unittest.TestCase):
             atcoder = materials / "AtCoder" / "abc123_a"
             atcoder.mkdir(parents=True)
             (atcoder / "solution.cpp").write_text("int main() {}\n", encoding="utf-8")
+            for contest, letter in [("ABC488", "A"), ("ABC488", "B"), ("ABC489", "A")]:
+                problem = materials / "AtCoder" / contest / letter
+                problem.mkdir(parents=True)
+                (problem / "AB.py").write_text("print(1)\n", encoding="utf-8")
             (materials / "ZeroJudge").mkdir()
 
             lesson_directory = materials / "Lessons"
@@ -614,6 +626,17 @@ techniques: []
             self.assertIn("abc123_a solution.cpp", program_index)
             self.assertIn('../AtCoder/abc123_a/#source-solution-cpp', program_index)
             self.assertIn("目前還沒有收錄題目", (destination / "ZeroJudge/index.md").read_text())
+            contest_root = destination / "AtCoder"
+            overview = (contest_root / "index.md").read_text()
+            self.assertIn('href="ABC488/"', overview)
+            self.assertIn('href="ABC489/"', overview)
+            self.assertNotIn('href="ABC488/A/"', overview)
+            contest_page = (contest_root / "ABC488/index.md").read_text()
+            self.assertIn('href="A/"', contest_page)
+            self.assertIn('href="B/"', contest_page)
+            self.assertNotIn('href="B/"', (contest_root / "ABC489/index.md").read_text())
+            self.assertIn("[開啟原始檔](AB.py)", (contest_root / "ABC488/A/index.md").read_text())
+            self.assertIn('"A": "AtCoder/ABC488/A/index.md"', generated_config.read_text())
             self.assertIn('href="abc123_a/"', (destination / "AtCoder/index.md").read_text())
             self.assertIn("int main() {}", (destination / "AtCoder/abc123_a/index.md").read_text())
             self.assertIn('"abc123_a": "AtCoder/abc123_a/index.md"', generated_config.read_text())

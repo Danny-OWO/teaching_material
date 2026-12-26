@@ -367,9 +367,11 @@ def inferred_code_notes(path: Path) -> tuple[list[str], list[str]]:
     return unique_signals, list(dict.fromkeys(notes))
 
 
-def source_explanation(path: Path, group_title: str, metadata: dict | None = None) -> str:
+def source_explanation(path: Path, group_title: str, metadata: dict, lesson_body: str = "") -> str:
+    # Syntax alone is insufficient to show a reading guide.
+    if not lesson_body.strip() and not any(metadata.get(field) for field in TAG_FIELDS):
+        return ""
     signals, notes = inferred_code_notes(path)
-    metadata = metadata or {}
     language = LANGUAGE_NAMES[path.suffix.lower()]
     signal_markup = badges(signals, "code-tag code-tag--signal")
     metadata_rows = "".join(
@@ -425,35 +427,57 @@ def cses_chapter(directory: Path, source_root: Path) -> str:
     return "其他題目"
 
 
-def write_source_index(directory_name: str, display_name: str | None = None) -> None:
-    """Create navigable lesson and source-code pages in the disposable build tree."""
-    display_name = display_name or directory_name
-    source_root = MATERIALS / directory_name
-    destination_root = DESTINATION / directory_name
-    markdown_files = sorted(
-        source_root.glob("*.md"),
-        key=lambda path: natural_sort_key(path.name),
-    )
-    source_files = sorted(
-        (path for path in source_root.rglob("*") if path.suffix.lower() in SOURCE_SUFFIXES),
-        key=lambda path: path.relative_to(source_root).as_posix().lower(),
-    )
-    groups: dict[Path, list[Path]] = {}
-    for source_file in source_files:
-        groups.setdefault(source_file.parent, []).append(source_file)
+def atcoder_contests(root: Path, directories: list[Path]) -> dict[Path, list[Path]]:
+    contests: dict[Path, list[Path]] = {}
+    for directory in sorted(directories, key=lambda path: natural_sort_key(path.relative_to(root).as_posix())):
+        # Keep legacy single-folder solutions accessible without overwriting their pages.
+        if directory.parent.parent == root and directory.parent not in directories:
+            contests.setdefault(directory.parent, []).append(directory)
+    return contests
 
-    if not groups and not markdown_files:
-        destination_root.mkdir(parents=True, exist_ok=True)
-        (destination_root / "index.md").write_text(
-            f"# {display_name}\n\n目前還沒有收錄題目。\n", encoding="utf-8"
+
+def write_atcoder_contests(
+    root: Path, destination: Path, groups: dict[Path, list[Path]], contests: dict[Path, list[Path]]
+) -> list[str]:
+    overview = [
+        "# AtCoder 題解\n\n選擇比賽，再依題號查看解答。\n\n",
+        '<label class="source-search"><span>搜尋比賽或程式檔</span>'
+        '<input type="search" placeholder="ABC488、AB.py" autocomplete="off"></label>\n\n',
+        '<div class="source-index">\n',
+    ]
+
+    def card(target: str, title: str, details: str, search: str) -> str:
+        return (
+            f'  <a class="source-card" href="{quote(target)}/" data-source-search="{html.escape(search.lower())}">'
+            f'<strong>{html.escape(title)}</strong><span>{html.escape(details)}</span></a>\n'
         )
-        return
 
-    problem_notes = {
-        directory: metadata
-        for directory in groups
-        if (metadata := problem_metadata(directory)) is not None
-    }
+    for contest, problems in contests.items():
+        page = [f"# {contest.name}\n\n[← 回到比賽索引](../index.md)\n\n", '<div class="source-index">\n']
+        search = [contest.name]
+        for problem in problems:
+            filenames = " · ".join(file.name for file in groups[problem])
+            search.append(f"{contest.name} {problem.name} {filenames}")
+            page.append(card(problem.name, problem.name, filenames, search[-1]))
+        page.append("</div>\n")
+        (destination / contest.name / "index.md").write_text("".join(page), encoding="utf-8")
+        overview.append(card(contest.name, contest.name, " · ".join(p.name for p in problems), " ".join(search)))
+
+    for directory, files in groups.items():
+        if directory.parent in contests:
+            continue
+        target = directory.relative_to(root).as_posix() if directory != root else "_root"
+        filenames = " · ".join(file.name for file in files)
+        overview.append(card(target, target, filenames, f"{target} {filenames}"))
+    overview.append("</div>\n\n")
+    return overview
+
+
+def source_overview(
+    source_root: Path, display_name: str, markdown_files: list[Path],
+    groups: dict[Path, list[Path]], problem_notes: dict[Path, tuple[dict, str]],
+) -> list[str]:
+    directory_name = source_root.name
     has_problem_notes = bool(problem_notes)
     available_topics = sorted(
         {
@@ -651,6 +675,44 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
                 )
         overview.append("</div>\n\n")
 
+    return overview
+
+
+def write_source_index(directory_name: str, display_name: str | None = None) -> None:
+    """Create navigable lesson and source-code pages in the disposable build tree."""
+    display_name = display_name or directory_name
+    source_root = MATERIALS / directory_name
+    destination_root = DESTINATION / directory_name
+    markdown_files = sorted(
+        source_root.glob("*.md"),
+        key=lambda path: natural_sort_key(path.name),
+    )
+    source_files = sorted(
+        (path for path in source_root.rglob("*") if path.suffix.lower() in SOURCE_SUFFIXES),
+        key=lambda path: path.relative_to(source_root).as_posix().lower(),
+    )
+    groups: dict[Path, list[Path]] = {}
+    for source_file in source_files:
+        groups.setdefault(source_file.parent, []).append(source_file)
+
+    if not groups and not markdown_files:
+        destination_root.mkdir(parents=True, exist_ok=True)
+        (destination_root / "index.md").write_text(
+            f"# {display_name}\n\n目前還沒有收錄題目。\n", encoding="utf-8"
+        )
+        return
+
+    problem_notes = {
+        directory: metadata
+        for directory in groups
+        if (metadata := problem_metadata(directory)) is not None
+    }
+    contests = {}
+    if directory_name == "AtCoder":
+        contests = atcoder_contests(source_root, list(groups))
+        overview = write_atcoder_contests(source_root, destination_root, groups, contests)
+    else:
+        overview = source_overview(source_root, display_name, markdown_files, groups, problem_notes)
     overview.append('<p class="source-empty" hidden>找不到符合的題目。</p>\n')
     destination_root.mkdir(parents=True, exist_ok=True)
     (destination_root / "index.md").write_text("".join(overview), encoding="utf-8")
@@ -666,6 +728,8 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
         title = str(metadata.get("title", "根目錄" if is_root else source_page_title(files[0], source_root)))
         back_link = "../index.md" if is_root else "../" * len(relative_directory.parts) + "index.md"
         page = [f"# {title}\n\n", f"[← 回到程式索引]({back_link})\n\n"]
+        if source_directory.parent in contests:
+            page[1] = f"[← 回到 {source_directory.parent.name}](../index.md)\n\n"
         if metadata:
             page.append('<a id="problem"></a>\n\n')
             if lesson_body.strip():
@@ -733,7 +797,7 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
                 [
                     f'<a id="{source_anchor(source_file)}"></a>\n\n',
                     f"{heading}\n\n",
-                    source_explanation(source_file, source_title, source_metadata),
+                    source_explanation(source_file, source_title, source_metadata, lesson_body),
                     f"[開啟原始檔]({source_link}){{ .source-download }}\n\n",
                     f"````{language}\n{source_text}\n````\n\n",
                 ]
@@ -1052,6 +1116,8 @@ def write_generated_config() -> None:
             ),
         )
         index_label = "教材與程式索引" if markdown_files else ("程式索引" if source_files or directory_name in JUDGE_DIRECTORIES else "檔案索引")
+        if directory_name == "AtCoder":
+            index_label = "比賽索引"
         if directory_name == "snakify":
             index_label = "教材索引"
         nav.append(f"      - {json.dumps(index_label, ensure_ascii=False)}: {json.dumps(f'{directory_name}/index.md', ensure_ascii=False)}")
@@ -1061,7 +1127,19 @@ def write_generated_config() -> None:
             nav.append(f"      - {title}: {target}")
         if any(path.parent == material_directory for path in source_files):
             nav.append(f'      - "根目錄程式": "{directory_name}/_root/index.md"')
-        if directory_name in JUDGE_DIRECTORIES:
+        if directory_name == "AtCoder":
+            contests = atcoder_contests(material_directory, source_directories)
+            for contest, problems in contests.items():
+                nav.append(f"      - {json.dumps(contest.name)}:")
+                nav.append(f'          - "題目索引": {json.dumps(f"AtCoder/{contest.name}/index.md")}')
+                for problem in problems:
+                    target = problem.relative_to(MATERIALS) / "index.md"
+                    nav.append(f"          - {json.dumps(problem.name)}: {json.dumps(target.as_posix())}")
+            for directory in source_directories:
+                if directory.parent not in contests:
+                    relative = directory.relative_to(material_directory).as_posix()
+                    nav.append(f'      - {json.dumps(relative)}: {json.dumps(f"AtCoder/{relative}/index.md")}')
+        elif directory_name in JUDGE_DIRECTORIES:
             for letter in sorted({directory.name[0].upper() for directory in source_directories}):
                 nav.append(f'      - "{letter} 系列":')
                 for directory in (item for item in source_directories if item.name[0].upper() == letter):
