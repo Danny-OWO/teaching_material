@@ -190,8 +190,16 @@ def normalize_markdown_tables(path: Path) -> None:
     path.write_text("".join(normalized), encoding="utf-8")
 
 
+def published_paths(root: Path, pattern: str = "*"):
+    """Keep legacy Snakify solutions out of downloads, navigation and search."""
+    for path in root.rglob(pattern):
+        if root == MATERIALS / "snakify" and path.relative_to(root).parts[0] in {"ch1", "ch2"}:
+            continue
+        yield path
+
+
 def copy_published_files(source: Path, destination: Path) -> None:
-    for path in source.rglob("*"):
+    for path in published_paths(source):
         if not path.is_file() or path.suffix.lower() not in PUBLISHED_SUFFIXES:
             continue
         if path.name == "problem.md":
@@ -486,7 +494,7 @@ def source_overview(
         key=str.lower,
     )
 
-    # Keep solution pages available to the program catalog, off the lesson index.
+    # Keep the Snakify overview focused on lessons.
     lessons_only = directory_name == "snakify"
     index_kind = "題庫" if has_problem_notes else ("教材與程式" if markdown_files else "程式")
     if lessons_only:
@@ -686,7 +694,7 @@ def write_source_index(directory_name: str, display_name: str | None = None) -> 
         key=lambda path: natural_sort_key(path.name),
     )
     source_files = sorted(
-        (path for path in source_root.rglob("*") if path.suffix.lower() in SOURCE_SUFFIXES),
+        (path for path in published_paths(source_root) if path.suffix.lower() in SOURCE_SUFFIXES),
         key=lambda path: path.relative_to(source_root).as_posix().lower(),
     )
     groups: dict[Path, list[Path]] = {}
@@ -863,7 +871,7 @@ def write_file_index(directory_name: str) -> None:
     destination_root = DESTINATION / directory_name
     files = sorted(
         (
-            path for path in source_root.rglob("*")
+            path for path in published_paths(source_root)
             if path.is_file()
             and path.suffix.lower() in PUBLISHED_SUFFIXES
             and path.suffix.lower() not in IMAGE_SUFFIXES
@@ -895,13 +903,13 @@ def write_program_catalog() -> None:
     grouped_entries: dict[tuple[str, str, str], dict] = {}
     for material_directory in material_directories():
         source_files = sorted(
-            (path for path in material_directory.rglob("*") if path.suffix.lower() in SOURCE_SUFFIXES),
+            (path for path in published_paths(material_directory) if path.suffix.lower() in SOURCE_SUFFIXES),
             key=lambda path: path.relative_to(material_directory).as_posix().lower(),
         )
         source_directories = {path.parent for path in source_files}
         contests = atcoder_contests(material_directory, list(source_directories)) if material_directory.name == "AtCoder" else {}
         manifest_directories = {
-            path.parent for path in material_directory.rglob("_problems.yml")
+            path.parent for path in published_paths(material_directory, "_problems.yml")
         }
         metadata_by_directory: dict[Path, tuple[dict, dict[str, dict]]] = {}
         for directory in source_directories | manifest_directories:
@@ -1142,7 +1150,7 @@ def material_navigation(material_directory: Path, section_title: str) -> list[st
         key=lambda path: natural_sort_key(path.name),
     )
     source_files = [
-        path for path in material_directory.rglob("*")
+        path for path in published_paths(material_directory)
         if path.is_file() and path.suffix.lower() in SOURCE_SUFFIXES
     ]
     nav.append(f"  - {json.dumps(section_title, ensure_ascii=False)}:")
@@ -1155,7 +1163,7 @@ def material_navigation(material_directory: Path, section_title: str) -> list[st
         return nav
     source_directories = sorted(
         (
-            directory for directory in material_directory.rglob("*")
+            directory for directory in published_paths(material_directory)
             if directory.is_dir()
             and any(path.suffix.lower() in SOURCE_SUFFIXES for path in directory.glob("*"))
         ),
@@ -1239,9 +1247,9 @@ def main() -> None:
         copy_published_files(material_directory, DESTINATION / directory_name)
         has_source_files = any(
             path.is_file() and path.suffix.lower() in SOURCE_SUFFIXES
-            for path in material_directory.rglob("*")
+            for path in published_paths(material_directory)
         )
-        if has_source_files or directory_name in JUDGE_DIRECTORIES:
+        if has_source_files or directory_name in JUDGE_DIRECTORIES or directory_name == "snakify":
             write_source_index(directory_name, display_name(directory_name))
         elif any(material_directory.glob("*.md")):
             write_markdown_index(directory_name)

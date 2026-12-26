@@ -43,7 +43,7 @@ plugins:
 
 extra_css:
   - https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap
-  - assets/stylesheets/extra.css?v=sidebar-1
+  - assets/stylesheets/extra.css?v=sidebar-2
 
 extra_javascript:
   - assets/javascripts/sidebar.js?v=1

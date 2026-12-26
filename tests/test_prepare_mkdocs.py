@@ -397,7 +397,10 @@ class RepositoryCatalogCoverageTests(unittest.TestCase):
                 prepare_mkdocs.write_program_catalog()
 
             catalog = (destination / "programs" / "index.md").read_text(encoding="utf-8")
-            self.assertGreaterEqual(catalog.count('class="source-card program-row"'), 90)
+            # The 28 legacy Snakify solutions are no longer published.
+            self.assertGreaterEqual(catalog.count('class="source-card program-row"'), 75)
+            self.assertNotIn("../snakify/ch1/", catalog)
+            self.assertNotIn("../snakify/ch2/", catalog)
             for reading_signal in (
                 "input-output",
                 "loop",
@@ -542,6 +545,12 @@ class MainSmokeTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
+            for chapter in ("ch1", "ch2"):
+                legacy = materials / "snakify" / chapter
+                legacy.mkdir(parents=True)
+                (legacy / "legacy.cpp").write_text("int main() {}", encoding="utf-8")
+                (legacy.parent / f"{chapter}_ch.md").write_text(f"# Lesson {chapter}", encoding="utf-8")
+
             atcoder = materials / "AtCoder" / "abc123_a"
             atcoder.mkdir(parents=True)
             (atcoder / "solution.cpp").write_text("int main() {}\n", encoding="utf-8")
@@ -664,7 +673,12 @@ techniques: []
             )
             courses = navigation[3]["學習教材"]
             practice = navigation[4]["練習與題解"]
-            self.assertIn("Lessons", courses[0])
+            self.assertTrue(any("Lessons" in section for section in courses))
+            for chapter in ("ch1", "ch2"):
+                self.assertFalse((destination / "snakify" / chapter).exists())
+                self.assertNotIn(f"snakify/{chapter}/", config)
+                self.assertIn(f"snakify/{chapter}_ch.md", config)
+                self.assertIn(f"{chapter}_ch/", (destination / "snakify/index.md").read_text())
             self.assertTrue(any("Problems" in section for section in practice))
             for section in courses + practice:
                 pages = next(iter(section.values()))
