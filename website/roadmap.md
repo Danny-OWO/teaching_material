@@ -1,6 +1,85 @@
 # C++ 學習路線 Roadmap
 
-從第一支 C++17 程式開始，逐步練習 APCS 題型，再進入 AtCoder、Codeforces 和 CSES。章節編號代表建議順序，括號中的代碼方便對照各個學習主題。附有教材連結的章節可以直接開始閱讀，其餘主題列出預計學習的內容。
+從熟悉的起點往下讀。學會條件判斷和迴圈後，可以往 APCS 與競程前進，也可以用 Python 做專題。點選圖中的章節或題庫，就能直接開始練習。
+
+<nav class="learning-map" aria-label="程式設計學習路線圖">
+  <div class="map-start">
+    <div>
+      <small>國小・國中</small>
+      <b>積木程式設計</b>
+      <span>Code.org 或 Scratch</span>
+      <span>用 CodeMonkey 銜接文字程式</span>
+    </div>
+    <a href="#level-0">
+      <small>國中・高中　／　Level 0</small>
+      <b>電腦如何執行程式</b>
+      <span>認識原始碼、編譯與執行</span>
+      <span>讀懂錯誤訊息，練習除錯</span>
+    </a>
+  </div>
+  <div class="map-join"></div>
+  <div class="map-core">
+    <small>共同基礎　／　Level 1</small>
+    <a href="#level-1"><b>變數、輸入輸出、判斷與迴圈</b></a>
+    <span>選一種語言練習，試著寫出猜數字遊戲。</span>
+    <div><a href="../snakify/">C++ · Snakify</a>　或　<a href="../ITS%20Python/ch01_exam_map_and_python_basics/">Python · 語法入門</a></div>
+  </div>
+  <div class="map-join map-split"></div>
+  <div class="map-paths">
+    <section>
+      <b>APCS 與競賽程式設計</b>
+      <div class="map-step">
+        <a href="#level-1">基礎語法</a><a href="#check-1">APCS 初級</a>
+        <span>追蹤變數，預測迴圈的輸出</span>
+      </div>
+      <div class="map-step">
+        <a href="#level-2">解題實作</a><a href="#check-2">APCS 中級</a>
+        <span>字串、二維 vector、格子模擬</span>
+      </div>
+      <div class="map-step">
+        <a href="#level-3">基礎演算法</a><a href="#check-3">APCS 中高級</a>
+        <span>排序、二分搜尋、前綴和、貪心法</span>
+      </div>
+      <div class="map-step">
+        <a href="#level-4">資料結構與演算法</a><a href="#check-4">APCS 高級</a>
+        <span>堆積、圖論、最短路徑、動態規劃</span>
+      </div>
+      <div class="map-step">
+        <a href="#level-5">競程專題</a>
+        <span>從 <a href="../AtCoder/">AtCoder</a> 或 <a href="../CSES_problem_set/">CSES</a> 卡住的題目選方向</span>
+        <div class="map-tracks">
+          <a href="#track-a">A　資料結構</a>
+          <a href="#track-b">B　圖論</a>
+          <a href="#track-c">C　動態規劃</a>
+          <a href="#track-d">D　演算法</a>
+          <a href="#track-e">E　競程數學</a>
+          <a href="#track-f">F　字串</a>
+        </div>
+      </div>
+    </section>
+    <section>
+      <b>Python 證照與專題</b>
+      <div class="map-step">
+        <a href="../ITS%20Python/">ITS Python</a>
+        <span>讀程式、判斷輸出、找出錯誤</span>
+      </div>
+      <div class="map-step">
+        <a href="../TQC%20python/">TQC Python</a>
+        <span>依題意寫出函式，處理串列與檔案</span>
+      </div>
+      <div class="map-step">
+        <b>選做專題・成績分析器</b>
+        <span>讀取全班成績，計算各科平均，再把需要補考的名單輸出成檔案。</span>
+        <span>假設缺考不列入平均，未滿 60 分要補考。輸入小安 80 分、小晴 50 分、小宇缺考，結果應為平均 65 分，補考名單只有小晴。</span>
+      </div>
+      <div class="map-step">
+        <b>測試與改進</b>
+        <span>如果全班都缺考，讓程式顯示「無有效成績」，避免除以零。</span>
+        <span><a href="../ITS%20Python/ch07_file_io_and_filesystem/">檔案讀寫</a>　·　<a href="../ITS%20Python/ch08_debugging_exceptions_and_unit_tests/">除錯與單元測試</a></span>
+      </div>
+    </section>
+  </div>
+</nav>
 
 **第一次寫程式**可以從 [Chapter 00](#level-0) 開始。**已經會寫迴圈**可以試做 [Level 1 的驗收題](#check-1)。**能獨立完成矩陣模擬**可以從 [Level 3](#level-3) 開始。
 
@@ -431,7 +510,7 @@ N07 APCS 高級 · N10 CSES Sorting and Searching · N12 AtCoder ABC C、D 題 �
 
 從最近一場比賽卡住的題目選擇專題。遇到大量區間查詢可以從 Track A 開始，遇到樹上祖先查詢則從 Track B 開始。六條支線可以交錯練習。
 
-### Track A　進階資料結構
+### Track A　進階資料結構 {#track-a}
 
 - I01 鏈結串列
 - I08 雜湊表
@@ -441,7 +520,7 @@ N07 APCS 高級 · N10 CSES Sorting and Searching · N12 AtCoder ABC C、D 題 �
 - I17 Sparse Table
 - I19 平衡二元搜尋樹
 
-### Track B　進階圖論
+### Track B　進階圖論 {#track-b}
 
 - J19 倍增法 Binary Lifting
 - J20 最近共同祖先 LCA
@@ -450,13 +529,13 @@ N07 APCS 高級 · N10 CSES Sorting and Searching · N12 AtCoder ABC C、D 題 �
 - J23 網路流
 - J24 二分圖匹配
 
-### Track C　進階動態規劃
+### Track C　進階動態規劃 {#track-c}
 
 - K12 區間 DP
 - K15 位元遮罩 DP
 - K16 數位 DP
 
-### Track D　進階演算法
+### Track D　進階演算法 {#track-d}
 
 - H21 掃描線
 - H22 折半枚舉 Meet in the Middle
@@ -464,14 +543,14 @@ N07 APCS 高級 · N10 CSES Sorting and Searching · N12 AtCoder ABC C、D 題 �
 - O17 互動題
 - O18 構造題
 
-### Track E　競程數學
+### Track E　競程數學 {#track-e}
 
 - L14 矩陣乘法
 - L15 矩陣快速冪
 - L16 賽局理論與 Nim
 - L17 計算幾何、向量與叉積
 
-### Track F　字串演算法
+### Track F　字串演算法 {#track-f}
 
 - I18 字典樹 Trie
 - M03 KMP
