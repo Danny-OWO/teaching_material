@@ -657,6 +657,18 @@ techniques: []
             self.assertIn("for value in range(3):", problem_page)
 
             config = generated_config.read_text(encoding="utf-8")
+            navigation = prepare_mkdocs.yaml.safe_load("nav:" + config.split("\nnav:", 1)[1])["nav"]
+            self.assertEqual(
+                [next(iter(entry)) for entry in navigation],
+                ["首頁", "C++ 學習路線", "程式標籤搜尋", "學習教材", "練習與題解", "解答專區", "其他工具"],
+            )
+            courses = navigation[3]["學習教材"]
+            practice = navigation[4]["練習與題解"]
+            self.assertIn("Lessons", courses[0])
+            self.assertTrue(any("Problems" in section for section in practice))
+            for section in courses + practice:
+                pages = next(iter(section.values()))
+                self.assertTrue(next(iter(pages[0].values())).endswith("/index.md"))
             self.assertIn('  - "首頁": "index.md"', config)
             self.assertIn('  - "程式標籤搜尋": "programs/index.md"', config)
             self.assertIn('"Fixture Challenge": "Problems/sample/index.md"', config)

@@ -1,0 +1,49 @@
+{% import "partials/nav-item.html" as item with context %}
+{# Only platform indexes double as navigation links. Nested index.md files
+   (e.g. CSES problems) are individual problems and must keep their titles. #}
+{% macro platform(section, path) %}
+  {% set index = section.children[0] %}
+  {% set current = index == page %}
+  <li class="md-nav__item md-nav__item--nested{% if section.active %} md-nav__item--active{% endif %}">
+    {% if section.children | length > 1 %}
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="{{ path }}" {% if section.active %}checked{% endif %}>
+      <div class="md-nav__link md-nav__container">
+        <a href="{{ index.url | url }}" class="md-nav__link{% if current %} md-nav__link--active{% endif %}">{{ item.render_content(section) }}</a>
+        <label class="md-nav__link" for="{{ path }}" id="{{ path }}_label" tabindex="0" role="button" aria-label="切換{{ section.title | e }}章節" aria-controls="{{ path }}_list" aria-expanded="{{ section.active | tojson }}">
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      </div>
+      <nav class="md-nav" data-md-level="1" id="{{ path }}_list" aria-label="{{ section.title | e }}" aria-expanded="{{ section.active | tojson }}">
+        <label class="md-nav__title" for="{{ path }}"><span class="md-nav__icon md-icon"></span>{{ section.title | e }}</label>
+        <ul class="md-nav__list" data-md-scrollfix>
+          {% for child in section.children[1:] %}
+            {{ item.render(child, path ~ "_" ~ loop.index, 2, section) }}
+          {% endfor %}
+        </ul>
+      </nav>
+    {% else %}
+      <a href="{{ index.url | url }}" class="md-nav__link{% if current %} md-nav__link--active{% endif %}">{{ item.render_content(section) }}</a>
+    {% endif %}
+  </li>
+{% endmacro %}
+<nav class="md-nav md-nav--primary" aria-label="{{ lang.t('nav') }}" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="{{ nav.homepage.url | url }}" class="md-nav__button md-logo" aria-label="{{ config.site_name | e }}" data-md-component="logo">{% include "partials/logo.html" %}</a>
+    {{ config.site_name }}
+  </label>
+  {% if config.repo_url %}<div class="md-nav__source">{% include "partials/source.html" %}</div>{% endif %}
+  <ul class="md-nav__list" data-md-scrollfix>
+    {% for entry in nav.items %}
+      {% set path = "__nav_" ~ loop.index %}
+      {% if entry.children %}
+        <li class="sidebar-heading" role="presentation">{{ entry.title | e }}</li>
+        {% for child in entry.children %}
+          {% set id = path ~ "_" ~ loop.index %}
+          {% if child.children %}{{ platform(child, id) }}{% else %}{{ item.render(child, id, 1) }}{% endif %}
+        {% endfor %}
+      {% else %}
+        {{ item.render(entry, path, 1) }}
+      {% endif %}
+    {% endfor %}
+  </ul>
+</nav>

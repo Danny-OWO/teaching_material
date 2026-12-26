@@ -1088,7 +1088,7 @@ def write_program_catalog() -> None:
 
 
 def write_generated_config() -> None:
-    """Generate a collapsible sidebar that mirrors the material folders."""
+    """Group platform shortcuts while retaining automatically discovered folders."""
     base_config = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
     base_config = re.sub(r"(?ms)^nav:\s*\n.*\Z", "", base_config).rstrip()
 
@@ -1096,103 +1096,131 @@ def write_generated_config() -> None:
         "",
         "nav:",
         '  - "首頁": "index.md"',
-        '  - "C++ 學習路線 Roadmap": "roadmap.md"',
-        '  - "Butterfly Judger ↗": "https://danny-owo.github.io/butterfly_judger/"',
-        '  - "Snakify C++ 解答": "snakify-answers/index.md"',
-        '  - "TQC Python 解答": "tqc-answers/index.md"',
+        '  - "C++ 學習路線": "roadmap.md"',
         '  - "程式標籤搜尋": "programs/index.md"',
     ]
+    courses = {"APCS": "APCS", "snakify": "Snakify C++", "ITS Python": "ITS Python", "TQC python": "TQC Python"}
+    practice = {
+        "Butterfly flying practice": "BFP", "AtCoder": "AtCoder", "codecat": "CodeCat",
+        "CSES_problem_set": "CSES", "leetcode": "LeetCode", "ZeroJudge": "ZeroJudge",
+    }
+    directories = {path.name: path for path in material_directories()}
+    for name, path in directories.items():
+        if name not in courses and name not in practice:
+            has_code = any(
+                f.is_file() and f.suffix.lower() in SOURCE_SUFFIXES
+                for f in path.rglob("*")
+            )
+            group = practice if has_code else courses
+            group[name] = display_name(name)
 
-    for material_directory in material_directories():
-        directory_name = material_directory.name
-        section_title = display_name(directory_name)
-        markdown_files = sorted(
-            (MATERIALS / directory_name).glob("*.md"),
-            key=lambda path: natural_sort_key(path.name),
-        )
-        source_files = [
-            path for path in material_directory.rglob("*")
-            if path.is_file() and path.suffix.lower() in SOURCE_SUFFIXES
-        ]
-        nav.append(f"  - {json.dumps(section_title, ensure_ascii=False)}:")
-        if markdown_files and not source_files:
-            nav.append(f"      - \"教材索引\": {json.dumps(f'{directory_name}/index.md', ensure_ascii=False)}")
-            for markdown_file in markdown_files:
-                title = json.dumps(markdown_title(markdown_file), ensure_ascii=False)
-                target = json.dumps(f"{directory_name}/{markdown_file.name}", ensure_ascii=False)
-                nav.append(f"      - {title}: {target}")
-            continue
+    for heading, sections in [("學習教材", courses), ("練習與題解", practice)]:
+        entries = []
+        for name, title in sections.items():
+            if name in directories:
+                entries.extend(material_navigation(directories[name], title))
+        if entries:
+            nav.append(f'  - "{heading}":')
+            nav.extend("  " + line for line in entries)
 
-        source_directories = sorted(
-            (
-                directory for directory in material_directory.rglob("*")
-                if directory.is_dir()
-                and any(path.suffix.lower() in SOURCE_SUFFIXES for path in directory.glob("*"))
-            ),
-            key=lambda path: (
-                source_directory_sort_key(path, material_directory)[0],
-                natural_sort_key(path.relative_to(material_directory).as_posix()),
-            ),
-        )
-        index_label = "教材與程式索引" if markdown_files else ("程式索引" if source_files or directory_name in JUDGE_DIRECTORIES else "檔案索引")
-        if directory_name == "AtCoder":
-            index_label = "比賽索引"
-        if directory_name == "snakify":
-            index_label = "教材索引"
-        nav.append(f"      - {json.dumps(index_label, ensure_ascii=False)}: {json.dumps(f'{directory_name}/index.md', ensure_ascii=False)}")
+    nav.extend([
+        '  - "解答專區":',
+        '    - "Snakify C++ 解答": "snakify-answers/index.md"',
+        '    - "TQC Python 解答": "tqc-answers/index.md"',
+        '  - "其他工具":',
+        '    - "Butterfly Judger ↗": "https://danny-owo.github.io/butterfly_judger/"',
+        "",
+    ])
+    GENERATED_CONFIG.write_text(base_config + "\n" + "\n".join(nav), encoding="utf-8")
+
+
+def material_navigation(material_directory: Path, section_title: str) -> list[str]:
+    directory_name = material_directory.name
+    nav = []
+    markdown_files = sorted(
+        (MATERIALS / directory_name).glob("*.md"),
+        key=lambda path: natural_sort_key(path.name),
+    )
+    source_files = [
+        path for path in material_directory.rglob("*")
+        if path.is_file() and path.suffix.lower() in SOURCE_SUFFIXES
+    ]
+    nav.append(f"  - {json.dumps(section_title, ensure_ascii=False)}:")
+    if markdown_files and not source_files:
+        nav.append(f"      - \"教材索引\": {json.dumps(f'{directory_name}/index.md', ensure_ascii=False)}")
         for markdown_file in markdown_files:
             title = json.dumps(markdown_title(markdown_file), ensure_ascii=False)
             target = json.dumps(f"{directory_name}/{markdown_file.name}", ensure_ascii=False)
             nav.append(f"      - {title}: {target}")
-        if any(path.parent == material_directory for path in source_files):
-            nav.append(f'      - "根目錄程式": "{directory_name}/_root/index.md"')
-        if directory_name == "AtCoder":
-            contests = atcoder_contests(material_directory, source_directories)
-            for contest in contests:
-                nav.append(f'      - {json.dumps(contest.name)}: {json.dumps(f"AtCoder/{contest.name}/index.md")}')
-            for directory in source_directories:
-                if directory.parent not in contests:
-                    relative = directory.relative_to(material_directory).as_posix()
-                    nav.append(f'      - {json.dumps(relative)}: {json.dumps(f"AtCoder/{relative}/index.md")}')
-        elif directory_name in JUDGE_DIRECTORIES:
-            for letter in sorted({directory.name[0].upper() for directory in source_directories}):
-                nav.append(f'      - "{letter} 系列":')
-                for directory in (item for item in source_directories if item.name[0].upper() == letter):
-                    relative = directory.relative_to(material_directory).as_posix()
-                    nav.append(
-                        f"          - {json.dumps(relative, ensure_ascii=False)}: "
-                        f"{json.dumps(f'{directory_name}/{relative}/index.md', ensure_ascii=False)}"
-                    )
-        elif directory_name == "CSES_problem_set":
-            for chapter_title in [title for _, title in CSES_CHAPTERS] + ["其他題目"]:
-                chapter_directories = [
-                    directory
-                    for directory in source_directories
-                    if cses_chapter(directory, material_directory) == chapter_title
-                ]
-                if not chapter_directories:
-                    continue
-                nav.append(f"      - {json.dumps(chapter_title, ensure_ascii=False)}:")
-                for directory in chapter_directories:
-                    relative = directory.relative_to(material_directory).as_posix()
-                    note = problem_metadata(directory)
-                    item_title = str(note[0]["title"]) if note else directory.name
-                    nav.append(
-                        f"          - {json.dumps(item_title, ensure_ascii=False)}: "
-                        f"{json.dumps(f'{directory_name}/{relative}/index.md', ensure_ascii=False)}"
-                    )
-        else:
-            for directory in source_directories:
+        return nav
+    source_directories = sorted(
+        (
+            directory for directory in material_directory.rglob("*")
+            if directory.is_dir()
+            and any(path.suffix.lower() in SOURCE_SUFFIXES for path in directory.glob("*"))
+        ),
+        key=lambda path: (
+            source_directory_sort_key(path, material_directory)[0],
+            natural_sort_key(path.relative_to(material_directory).as_posix()),
+        ),
+    )
+    index_label = "教材與程式索引" if markdown_files else ("程式索引" if source_files or directory_name in JUDGE_DIRECTORIES else "檔案索引")
+    if directory_name == "AtCoder":
+        index_label = "比賽索引"
+    if directory_name == "snakify":
+        index_label = "教材索引"
+    nav.append(f"      - {json.dumps(index_label, ensure_ascii=False)}: {json.dumps(f'{directory_name}/index.md', ensure_ascii=False)}")
+    for markdown_file in markdown_files:
+        title = json.dumps(markdown_title(markdown_file), ensure_ascii=False)
+        target = json.dumps(f"{directory_name}/{markdown_file.name}", ensure_ascii=False)
+        nav.append(f"      - {title}: {target}")
+    if any(path.parent == material_directory for path in source_files):
+        nav.append(f'      - "根目錄程式": "{directory_name}/_root/index.md"')
+    if directory_name == "AtCoder":
+        contests = atcoder_contests(material_directory, source_directories)
+        for contest in contests:
+            nav.append(f'      - {json.dumps(contest.name)}: {json.dumps(f"AtCoder/{contest.name}/index.md")}')
+        for directory in source_directories:
+            if directory.parent not in contests:
                 relative = directory.relative_to(material_directory).as_posix()
-                note = problem_metadata(directory)
-                item_title = str(note[0]["title"]) if note else relative
+                nav.append(f'      - {json.dumps(relative)}: {json.dumps(f"AtCoder/{relative}/index.md")}')
+    elif directory_name in JUDGE_DIRECTORIES:
+        for letter in sorted({directory.name[0].upper() for directory in source_directories}):
+            nav.append(f'      - "{letter} 系列":')
+            for directory in (item for item in source_directories if item.name[0].upper() == letter):
+                relative = directory.relative_to(material_directory).as_posix()
                 nav.append(
-                    f"      - {json.dumps(item_title, ensure_ascii=False)}: "
+                    f"          - {json.dumps(relative, ensure_ascii=False)}: "
                     f"{json.dumps(f'{directory_name}/{relative}/index.md', ensure_ascii=False)}"
                 )
-
-    nav.append("")
-    GENERATED_CONFIG.write_text(base_config + "\n" + "\n".join(nav), encoding="utf-8")
+    elif directory_name == "CSES_problem_set":
+        for chapter_title in [title for _, title in CSES_CHAPTERS] + ["其他題目"]:
+            chapter_directories = [
+                directory
+                for directory in source_directories
+                if cses_chapter(directory, material_directory) == chapter_title
+            ]
+            if not chapter_directories:
+                continue
+            nav.append(f"      - {json.dumps(chapter_title, ensure_ascii=False)}:")
+            for directory in chapter_directories:
+                relative = directory.relative_to(material_directory).as_posix()
+                note = problem_metadata(directory)
+                item_title = str(note[0]["title"]) if note else directory.name
+                nav.append(
+                    f"          - {json.dumps(item_title, ensure_ascii=False)}: "
+                    f"{json.dumps(f'{directory_name}/{relative}/index.md', ensure_ascii=False)}"
+                )
+    else:
+        for directory in source_directories:
+            relative = directory.relative_to(material_directory).as_posix()
+            note = problem_metadata(directory)
+            item_title = str(note[0]["title"]) if note else relative
+            nav.append(
+                f"      - {json.dumps(item_title, ensure_ascii=False)}: "
+                f"{json.dumps(f'{directory_name}/{relative}/index.md', ensure_ascii=False)}"
+            )
+    return nav
 
 
 def main() -> None:

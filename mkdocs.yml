@@ -1,5 +1,5 @@
 site_name: Danny 的教學庫
-site_description: APCS、CSES、ITS Python、TQC Python、AtCoder 與 ZeroJudge 程式設計教材
+site_description: Danny 的 C++ 與 Python 程式設計教材，從 Snakify 入門到 APCS、ITS Python 與 TQC Python，收錄 BFP、CSES、AtCoder、LeetCode 和 ZeroJudge 練習程式與題解。
 site_url: https://danny-owo.github.io/teaching_material/
 repo_url: https://github.com/Danny-OWO/teaching_material
 repo_name: Danny-OWO/teaching_material
@@ -20,6 +20,7 @@ not_in_nav: |
 
 theme:
   name: material
+  custom_dir: overrides
   language: zh-TW
   logo: assets/media/danny-profile.jpg
   font: false
@@ -29,7 +30,6 @@ theme:
     accent: cyan
   features:
     - navigation.top
-    - navigation.prune
     - toc.follow
     - search.highlight
     - search.share
@@ -43,9 +43,10 @@ plugins:
 
 extra_css:
   - https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap
-  - assets/stylesheets/extra.css?v=program-search-5
+  - assets/stylesheets/extra.css?v=sidebar-1
 
 extra_javascript:
+  - assets/javascripts/sidebar.js?v=1
   - assets/javascripts/background-video.js
   - assets/javascripts/source-filter.js?v=program-search-5
   - assets/javascripts/algorithm-visualizer.js?v=2
